@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=ContextX
+Comment=Windows 11 Native Context Menu Manager
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/contextx.exe %u
+Terminal=false
+Type=Application
+Icon=contextx.exe
+Categories=Utility;
+StartupWMClass=contextx.exe
+
+ 

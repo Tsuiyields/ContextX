@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MsixPackagingToolTemplate
+    xmlns="http://schemas.microsoft.com/msix/packaging/msixpackagingtool/template/2022">
+    <Settings
+        AllowTelemetry="false"
+        ApplyACLsToPackageFiles="true"
+        GenerateCommandLineFile="true"
+        AllowPromptForPassword="false">
+    </Settings>
+    <Installer
+        Path="contextx.exe"
+        Arguments=""
+        InstallLocation="C:\Program Files\W4VE\ContextX">
+    </Installer>
+    <PackageInformation
+        PackageName="ContextX"
+        PackageDisplayName="ContextX"
+        PublisherName="CN=W4VE"
+        PublisherDisplayName="W4VE"
+        Version="0.1.0.0"
+        PackageDescription="Windows 11 Native Context Menu Manager">
+        <Capabilities>
+            <Capability Name="runFullTrust" />
+            
+        </Capabilities>
+        <Applications>
+            <Application
+                Id="com.example.contextx"
+                Description="Windows 11 Native Context Menu Manager"
+                DisplayName="ContextX"
+                ExecutableName="contextx.exe"
+                EntryPoint="Windows.FullTrustApplication">
+                
+            </Application>
+        </Applications>
+        <Resources>
+            <Resource Language="en-us" />
+        </Resources>
+        <Dependencies>
+            <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" />
+        </Dependencies>
+        <Properties>
+            <Framework>false</Framework>
+            <DisplayName>ContextX</DisplayName>
+            <PublisherDisplayName>W4VE</PublisherDisplayName>
+            <Description>Windows 11 Native Context Menu Manager</Description>
+            <Logo>Assets\AppIcon.png</Logo>
+        </Properties>
+    </PackageInformation>
+    <SaveLocation PackagePath="contextx.msix" />
+    <PackageIntegrity>
+        <CertificatePath></CertificatePath>
+    </PackageIntegrity>
+</MsixPackagingToolTemplate>
