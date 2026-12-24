@@ -1,5 +1,9 @@
 * text=auto
 
+.gitignore text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+
 *.go text eol=lf
 *.ts text eol=lf
 *.vue text eol=lf

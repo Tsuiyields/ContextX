@@ -1,58 +1,61 @@
-# Go
+# Build outputs and task caches
+/.task/
+/bin/
+/backend/bin/
+/build/bin/
+/dist/
+/release/
+/shell-extension/build/
+/shell-extension/out/
+/package/gen/
 *.exe
 *.dll
-*.so
-*.dylib
+*.pdb
+*.obj
+*.syso
+*.msix
+*.msixbundle
 *.test
 *.out
-/vendor/
 
-# Node
+# Frontend dependencies and bundles; keep lockfiles and Wails bindings
 node_modules/
-frontend/node_modules/
-frontend/dist/
+/frontend/dist/
+/frontend/.vite/
+*.tsbuildinfo
 
-# Build output
-build/bin/
-dist/
-release/
-*.syso
-
-# Local database
+# Local data and temporary files
+/data/
+/backups/
+/cache/
+/logs/
+/temp/
 *.db
-*.db-shm
-*.db-wal
+*.db-*
 *.sqlite
+*.sqlite-*
 *.sqlite3
+*.sqlite3-*
+*.log
+*.tmp
+*.bak
 
-# Runtime data
-data/
-logs/
-backups/
-cache/
-temp/
-
-# Environment
+# Local configuration and signing keys
 .env
 .env.*
 !.env.example
+*.pfx
+*.p12
+*.key
 
-# IDE
+# Editor and OS files
 .idea/
 .vscode/
+.vs/
 *.suo
 *.user
 *.userosscache
 *.sln.docstates
-
-# OS
 .DS_Store
 Thumbs.db
-desktop.ini
-
-# Logs
-*.log
-
-# Temporary
-*.tmp
-*.bak
+Desktop.ini

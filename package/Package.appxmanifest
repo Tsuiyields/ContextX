@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ContextX sparse package manifest (package A of the multi-identity experiment:
+  hosts slots 1 + 3). Slot CLSIDs MUST stay in sync with slots.h.
+  NOTE: desktop5:Verb/@Id only allows [A-Za-z0-9]; bump Version per layout change.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  IgnorableNamespaces="uap rescap desktop4 desktop5 uap10 com">
+  <Identity Name="ContextX.MenuExtension" Publisher="CN=ContextX Local" Version="1.0.2.2" />
+  <Properties>
+    <DisplayName>ContextX A</DisplayName>
+    <PublisherDisplayName>ContextX</PublisherDisplayName>
+    <Logo>Assets\logo150.png</Logo>
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.18950.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+  <Applications>
+    <Application Id="ContextX.App" Executable="TestCommand.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
+      <uap:VisualElements DisplayName="ContextX A" Description="ContextX package A" BackgroundColor="transparent" Square150x150Logo="Assets\logo150.png" Square44x44Logo="Assets\logo44.png" AppListEntry="none">
+      </uap:VisualElements>
+      <Extensions>
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="CtxSlot1" Clsid="71C87ACD-0649-4224-827E-7EE92D9D5B31" />
+              <desktop5:Verb Id="CtxSlot3" Clsid="9591FEDE-30B1-48B7-B431-EFC9B6480C00" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="CtxSlot1Dir" Clsid="71C87ACD-0649-4224-827E-7EE92D9D5B31" />
+              <desktop5:Verb Id="CtxSlot3Dir" Clsid="9591FEDE-30B1-48B7-B431-EFC9B6480C00" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory\Background">
+              <desktop5:Verb Id="CtxSlot1Bg" Clsid="71C87ACD-0649-4224-827E-7EE92D9D5B31" />
+              <desktop5:Verb Id="CtxSlot3Bg" Clsid="9591FEDE-30B1-48B7-B431-EFC9B6480C00" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="ContextX Menu Host">
+              <com:Class Id="71C87ACD-0649-4224-827E-7EE92D9D5B31" Path="ContextMenu.dll" ThreadingModel="Both" />
+              <com:Class Id="9591FEDE-30B1-48B7-B431-EFC9B6480C00" Path="ContextMenu.dll" ThreadingModel="Both" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>
