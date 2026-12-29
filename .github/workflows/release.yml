@@ -1,0 +1,144 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    outputs:
+      archive: ${{ steps.version.outputs.archive }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check tag and package version
+        id: version
+        shell: pwsh
+        run: |
+          $info = Get-Content -Raw -Encoding UTF8 build/windows/info.json | ConvertFrom-Json
+          $version = $info.fixed.file_version
+          if ($version -cnotmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid release version: $version"
+          }
+          if ($env:GITHUB_REF_TYPE -ceq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match the package version v$version"
+          }
+          $commit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "archive=ContextX-$version-windows-x64.zip" >> $env:GITHUB_OUTPUT
+          "commit=$commit" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: go.sum
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Wails CLI
+        shell: pwsh
+        run: |
+          $env:GOBIN = Join-Path $env:RUNNER_TEMP 'contextx-bin'
+          $wails = go list -mod=readonly -m -f '{{.Version}}' github.com/wailsapp/wails/v3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@$wails"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:GOBIN >> $env:GITHUB_PATH
+
+      - name: Build Windows x64 package
+        shell: pwsh
+        run: ./package/scripts/build-release.ps1
+
+      - name: Run Go and native tests
+        shell: pwsh
+        run: |
+          go test -mod=readonly ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go vet -mod=readonly ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./shell-extension/build/bin/Release/ArgTest.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify ZIP and write SHA-256
+        shell: pwsh
+        env:
+          ARCHIVE: ${{ steps.version.outputs.archive }}
+        run: |
+          $path = (Get-Item -LiteralPath "dist/$env:ARCHIVE").FullName
+          $root = [IO.Path]::GetFileNameWithoutExtension($path)
+          $zip = [IO.Compression.ZipFile]::OpenRead($path)
+          try {
+            $entries = @($zip.Entries | Where-Object { $_.Length -gt 0 } |
+              ForEach-Object { $_.FullName.Replace('\', '/') })
+            foreach ($file in @('ContextX.exe', 'MenuEnum.exe', 'layout/ContextMenu.dll',
+                'layout/ContextXMenuWorker.exe', 'layout/TestCommand.exe',
+                'layout/Assets/logo44.png', 'layout/Assets/logo150.png', 'Inter Font License.txt')) {
+              if ("$root/$file" -cnotin $entries) { throw "Missing or empty ZIP entry: $file" }
+            }
+          } finally {
+            $zip.Dispose()
+          }
+          $sha = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$sha  $env:ARCHIVE`n" | Set-Content -LiteralPath "$path.sha256" -Encoding ascii -NoNewline
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-release
+          path: |
+            dist/${{ steps.version.outputs.archive }}
+            dist/${{ steps.version.outputs.archive }}.sha256
+          if-no-files-found: error
+
+  draft-release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-release
+          path: dist
+
+      - name: Create GitHub Release draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARCHIVE: ${{ needs.build.outputs.archive }}
+          BUILT_COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          remote_commit=$(gh api "repos/$GH_REPO/commits/tags%2F$tag" --jq '.sha')
+          if [[ "$remote_commit" != "$BUILT_COMMIT" ]]; then
+            echo "Tag $tag no longer points to the commit that was built." >&2
+            exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; leaving it and its assets untouched." >&2
+            exit 1
+          fi
+          cd dist
+          sha256sum --check "$ARCHIVE.sha256"
+          gh release create "$tag" "$ARCHIVE" "$ARCHIVE.sha256" \
+            --verify-tag --draft --title "ContextX ${tag#v}" --generate-notes
