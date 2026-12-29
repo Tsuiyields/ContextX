@@ -5,12 +5,17 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing tag to create a Release draft for (leave blank to only build)'
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-release-${{ github.ref }}
+  group: windows-release-${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -20,22 +25,48 @@ jobs:
     outputs:
       archive: ${{ steps.version.outputs.archive }}
       commit: ${{ steps.version.outputs.commit }}
+      release_tag: ${{ steps.source.outputs.release_tag }}
     steps:
+      - name: Select source and release tag
+        id: source
+        shell: pwsh
+        env:
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+        run: |
+          $tag = ''
+          $ref = ''
+          if ($env:GITHUB_EVENT_NAME -ceq 'push' -and $env:GITHUB_REF_TYPE -ceq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+          } elseif ($env:GITHUB_EVENT_NAME -ceq 'workflow_dispatch' -and $env:REQUESTED_TAG) {
+            $tag = $env:REQUESTED_TAG
+            $ref = "refs/tags/$tag"
+          }
+          if ($tag -and $tag -cnotmatch '^v\d+\.\d+\.\d+$') {
+            throw "Invalid release tag: $tag"
+          }
+          "release_tag=$tag" >> $env:GITHUB_OUTPUT
+          "ref=$ref" >> $env:GITHUB_OUTPUT
+
       - uses: actions/checkout@v7
         with:
+          ref: ${{ steps.source.outputs.ref }}
           persist-credentials: false
 
       - name: Check tag and package version
         id: version
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ steps.source.outputs.release_tag }}
         run: |
           $info = Get-Content -Raw -Encoding UTF8 build/windows/info.json | ConvertFrom-Json
           $version = $info.fixed.file_version
           if ($version -cnotmatch '^\d+\.\d+\.\d+$') {
             throw "Invalid release version: $version"
           }
-          if ($env:GITHUB_REF_TYPE -ceq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
-            throw "Tag $env:GITHUB_REF_NAME does not match the package version v$version"
+          $tag = $env:RELEASE_TAG
+          if (!$tag -and $env:GITHUB_REF_TYPE -ceq 'tag') { $tag = $env:GITHUB_REF_NAME }
+          if ($tag -and $tag -cne "v$version") {
+            throw "Tag $tag does not match the package version v$version"
           }
           $commit = git rev-parse HEAD
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -108,7 +139,7 @@ jobs:
           if-no-files-found: error
 
   draft-release:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: needs.build.outputs.release_tag != ''
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -127,15 +158,22 @@ jobs:
           GH_REPO: ${{ github.repository }}
           ARCHIVE: ${{ needs.build.outputs.archive }}
           BUILT_COMMIT: ${{ needs.build.outputs.commit }}
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
         run: |
-          tag="$GITHUB_REF_NAME"
-          remote_commit=$(gh api "repos/$GH_REPO/commits/tags%2F$tag" --jq '.sha')
-          if [[ "$remote_commit" != "$BUILT_COMMIT" ]]; then
+          tag="$RELEASE_TAG"
+          object=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object | [.type, .sha] | @tsv')
+          IFS=$'\t' read -r kind sha <<< "$object"
+          while [[ "$kind" == tag ]]; do
+            object=$(gh api "repos/$GH_REPO/git/tags/$sha" --jq '.object | [.type, .sha] | @tsv')
+            IFS=$'\t' read -r kind sha <<< "$object"
+          done
+          if [[ "$kind" != commit || "$sha" != "$BUILT_COMMIT" ]]; then
             echo "Tag $tag no longer points to the commit that was built." >&2
             exit 1
           fi
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists; leaving it and its assets untouched." >&2
+            echo "If it is missing the Windows ZIP, add the windows-release artifact from this run manually." >&2
             exit 1
           fi
           cd dist
