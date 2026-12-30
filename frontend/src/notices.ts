@@ -1,6 +1,6 @@
 import { h } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import type { MigrationReport } from './api'
+import { api, type MigrationReport } from './api'
 
 export function showNoticeDetail(title: string, text: string) {
   void ElMessageBox.alert(h('div', { class: 'cx-notice-detail' }, text), title, {
@@ -14,16 +14,28 @@ export function notifyDetail(title: string, detail: unknown, type: 'error' | 'wa
     ElMessage({ message: title, type })
     return
   }
+  const blockedByInstallPolicy = /\b0x80073cff\b/i.test(text)
+  const headline = blockedByInstallPolicy ? `${title}：系统策略阻止扩展注册` : title
+  const details = blockedByInstallPolicy
+    ? `Windows 拒绝注册未签名的右键菜单扩展。可在 Windows 设置中启用开发人员模式后重试；如果此选项由组织管理，请联系管理员。\n\n${text}`
+    : text
   ElMessage({
     type,
     duration: 8000,
     showClose: true,
     message: () => h('span', { class: 'cx-notice' }, [
-      title,
+      headline,
+      blockedByInstallPolicy ? h('button', {
+        type: 'button',
+        class: 'cx-notice-link',
+        onClick: () => {
+          void api.openDeveloperSettings().catch(() => ElMessage.error('请在 Windows 设置中搜索「开发人员模式」'))
+        },
+      }, '开发人员设置') : null,
       h('button', {
         type: 'button',
         class: 'cx-notice-link',
-        onClick: () => showNoticeDetail(title, text),
+        onClick: () => showNoticeDetail(headline, details),
       }, '详情'),
     ]),
   })

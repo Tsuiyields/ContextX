@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Archive, ExternalLink, List, ListTree, Settings, Trash2 } from 'lucide-vue-next'
 import { api } from './api'
@@ -20,6 +20,14 @@ const page = ref<(typeof navigation)[number]['key']>('new')
 const backups = ref<BackupInfo[]>([])
 const backupLoading = ref(false)
 const settingsVisible = ref(false)
+const developerMode = ref<boolean | null>(null)
+const checkingDeveloperMode = ref(false)
+const developerSettingsError = ref(false)
+const developerModeLabel = computed(() => {
+  if (checkingDeveloperMode.value) return '检测中'
+  if (developerMode.value === null) return '无法读取'
+  return developerMode.value ? '已开启' : '未开启'
+})
 const uiStyle = ref<UIStyle>('blue')
 const loadingUIStyle = ref(true)
 const savingUIStyle = ref(false)
@@ -51,8 +59,30 @@ async function loadStatus() {
 }
 
 async function openSettings() {
+  developerSettingsError.value = false
   settingsVisible.value = true
-  await Promise.all([loadBackups(), loadRetention()])
+  await Promise.all([loadBackups(), loadRetention(), checkDeveloperMode()])
+}
+
+async function checkDeveloperMode() {
+  if (!settingsVisible.value || checkingDeveloperMode.value) return
+  checkingDeveloperMode.value = true
+  try {
+    developerMode.value = await api.getDeveloperModeStatus()
+  } catch {
+    developerMode.value = null
+  } finally {
+    checkingDeveloperMode.value = false
+  }
+}
+
+async function openDeveloperModeSettings() {
+  developerSettingsError.value = false
+  try {
+    await api.openDeveloperSettings()
+  } catch {
+    developerSettingsError.value = true
+  }
 }
 
 async function loadUIStyle() {
@@ -183,10 +213,12 @@ async function refreshDll() {
 }
 
 onMounted(() => {
+  window.addEventListener('focus', checkDeveloperMode)
   void loadUIStyle()
   void loadStatus()
   void loadRetention()
 })
+onUnmounted(() => window.removeEventListener('focus', checkDeveloperMode))
 </script>
 
 <template>
@@ -275,6 +307,25 @@ onMounted(() => {
         </MenuSection>
 
         <MenuSection title="应用扩展">
+          <div class="list-row">
+            <div class="item-main">
+              <div class="item-title">
+                开发人员模式
+                <el-tag size="small" effect="plain" :type="checkingDeveloperMode || developerMode === null ? 'info' : developerMode ? 'success' : 'warning'" aria-live="polite">
+                  {{ developerModeLabel }}
+                </el-tag>
+              </div>
+              <div class="cx-help">注册未签名的新版菜单扩展时需要在 Windows 中开启。</div>
+              <div v-if="developerSettingsError && developerMode !== true" class="cx-help" role="status">
+                无法打开系统设置，请在 Windows 设置中搜索「开发人员模式」。
+              </div>
+            </div>
+            <div v-if="!checkingDeveloperMode && developerMode !== true" class="item-actions item-actions--single">
+              <el-button size="small" :icon="ExternalLink" @click="openDeveloperModeSettings">
+                {{ developerMode === false ? '去开启' : '开发人员设置' }}
+              </el-button>
+            </div>
+          </div>
           <div class="list-row">
             <div class="item-main">
               <div class="item-title">主菜单显示</div>

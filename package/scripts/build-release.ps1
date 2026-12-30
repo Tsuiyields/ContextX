@@ -53,6 +53,8 @@ try {
     }
 
     Copy-Item -LiteralPath (Join-Path $shell 'build\bin\Release\MenuEnum.exe') -Destination $bundle
+    Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination $bundle
+    Copy-Item -LiteralPath (Join-Path $repo 'licenses') -Destination $bundle -Recurse
     Copy-Item -LiteralPath (Join-Path $frontend 'Inter Font License.txt') -Destination $bundle
     $layout = Join-Path $bundle 'layout'
     New-Item -ItemType Directory -Path $layout | Out-Null

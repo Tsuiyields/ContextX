@@ -1673,3 +1673,14 @@ ContextMenuManager 最终应该成为一个完整的 Windows 11 右键菜单管�
 - 所有配置在本地保存。
 
 **核心开发原则：先验证 Windows Shell 的原生扩展能力，再开发管理系统。不要先开发 UI，最后才发现 Windows 11 的菜单分组策略无法满足产品要求。**
+
+
+## 发布
+
+提交源码和锁文件，不提交 `dist/` 里的 ZIP。先把 [Windows Release 工作流](./.github/workflows/release.yml) 推送到仓库；在 **Actions → Windows release → Run workflow** 中留空 `release_tag`，就只构建和保存产物，不会创建 Release。
+
+正式发版时，将 `build/windows/info.json` 的版本与发布标签对齐，例如版本 `1.0.0` 对应标签 `v1.0.0`。在包含工作流的发布提交上打标签并推送。工作流会从标签检出源码，在 Windows x64 上构建与测试，把 ZIP 和 `.sha256` 上传到 Release 草稿，然后由维护者检查并发布。已存在的 Release 不会被覆盖。
+
+为已有标签补建草稿时，从包含新版工作流的分支手动运行并填写 `release_tag`（例如 `v1.0.0`）。工作流会构建标签指向的源码，不需要移动标签。若 Release 已存在但缺少 Windows 包，请从运行的 **Artifacts → windows-release** 下载并手动添加附件。
+
+> 重新运行旧任务仍会使用原来的工作流；修改工作流后，请发起一次新的运行。

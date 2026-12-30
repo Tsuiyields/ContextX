@@ -123,6 +123,15 @@ func (a *App) OpenAppExtensionsSettings() error {
 	return exec.Command("explorer.exe", "ms-settings:personalization-contextmenu").Start()
 }
 
+// OpenDeveloperSettings opens Windows Settings without changing system policy.
+func (a *App) OpenDeveloperSettings() error {
+	return exec.Command("explorer.exe", "ms-settings:developers").Start()
+}
+
+func (a *App) GetDeveloperModeStatus() (bool, error) {
+	return services.DeveloperModeEnabled()
+}
+
 // GetExtensionPreferences lists every recorded per-package toggle.
 func (a *App) GetExtensionPreferences() ([]services.ExtensionPreference, error) {
 	return services.ListExtensionPreferences()

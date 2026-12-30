@@ -121,7 +121,8 @@ jobs:
               ForEach-Object { $_.FullName.Replace('\', '/') })
             foreach ($file in @('ContextX.exe', 'MenuEnum.exe', 'layout/ContextMenu.dll',
                 'layout/ContextXMenuWorker.exe', 'layout/TestCommand.exe',
-                'layout/Assets/logo44.png', 'layout/Assets/logo150.png', 'Inter Font License.txt')) {
+                'layout/Assets/logo44.png', 'layout/Assets/logo150.png', 'LICENSE',
+                'licenses/Wails-MIT.txt', 'Inter Font License.txt')) {
               if ("$root/$file" -cnotin $entries) { throw "Missing or empty ZIP entry: $file" }
             }
           } finally {

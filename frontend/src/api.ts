@@ -264,6 +264,8 @@ export const api = {
     root ? Call.ByName('main.App.ScanShellexItemsForRoot', clsid, root) : app.ScanShellexItems(clsid),
   scanContextMenuExtensionItems: () => app.ScanContextMenuExtensionItems(),
   openAppExtensionsSettings: () => app.OpenAppExtensionsSettings(),
+  openDeveloperSettings: (): Promise<void> => Call.ByName('main.App.OpenDeveloperSettings'),
+  getDeveloperModeStatus: (): Promise<boolean> => Call.ByName('main.App.GetDeveloperModeStatus'),
   getExtensionPreferences: () => app.GetExtensionPreferences(),
   setExtensionPreference: (family: string, enabled: boolean) =>
     app.SetExtensionPreference(family, enabled),

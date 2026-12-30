@@ -7,7 +7,9 @@ ContextX 是一款 Windows 11 右键菜单管理工具。它能管理新版右�
 从 [GitHub Releases](https://github.com/Tsuiyields/ContextX/releases) 下载 `ContextX-<版本>-windows-x64.zip`，完整解压后运行 `ContextX.exe`。请保留同目录的 `MenuEnum.exe` 和 `layout/`，不要只复制主程序。
 
 - 运行环境：Windows 11 x64 和 Microsoft Edge WebView2 Runtime。
-- 添加、迁移或恢复需要注册的新版菜单项时，Windows 可能显示管理员授权提示。如果 Windows 拒绝注册松散包，请检查系统的开发人员模式设置。不需要预先安装旧槽位包。
+- 添加、迁移或恢复需要注册的新版菜单项时，Windows 可能显示管理员授权提示。当前 ZIP 使用未签名的松散扩展包，不需要预先安装旧槽位包。
+
+**遇到 `0x80073CFF` 时**：在 ContextX 的「设置 → 应用扩展」查看开发人员模式状态。若未开启，点「去开启」直达 Windows 的开发人员模式设置，在那里开启开关。切回 ContextX 时状态会更新。然后对刚保存的菜单项点「编辑 → 保存」重试注册，不用重新添加。若开关由组织管理，请联系管理员。
 
 ## 功能
 
@@ -39,3 +41,7 @@ go test -mod=readonly ./...
 ```
 
 修改 Go 对前端公开的接口后，在前端已构建的情况下运行 `wails3 generate bindings` 更新 JavaScript 绑定。
+
+## 开源许可
+
+ContextX 自有代码和文档采用 [MIT 许可](./LICENSE)。第三方内容仍按各自的许可分发，例如 [Wails](./licenses/Wails-MIT.txt) 和 [Inter 字体](./frontend/Inter%20Font%20License.txt)。

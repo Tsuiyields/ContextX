@@ -146,6 +146,13 @@ export function ForgetRemovedMenuItem(id) {
 }
 
 /**
+ * @returns {$CancellablePromise<boolean>}
+ */
+export function GetDeveloperModeStatus() {
+    return $Call.ByID(3843907258);
+}
+
+/**
  * GetExtensionPreferences lists every recorded per-package toggle.
  * @returns {$CancellablePromise<services$0.ExtensionPreference[]>}
  */
@@ -299,6 +306,14 @@ export function MigrateToDynamicPackages() {
  */
 export function OpenAppExtensionsSettings() {
     return $Call.ByID(508141167);
+}
+
+/**
+ * OpenDeveloperSettings opens Windows Settings without changing system policy.
+ * @returns {$CancellablePromise<void>}
+ */
+export function OpenDeveloperSettings() {
+    return $Call.ByID(4058571508);
 }
 
 /**
