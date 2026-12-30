@@ -51,20 +51,31 @@ jobs:
         with:
           ref: ${{ steps.source.outputs.ref }}
           persist-credentials: false
+          fetch-depth: 0
 
-      - name: Check tag and package version
+      - name: Resolve package version
         id: version
         shell: pwsh
         env:
           RELEASE_TAG: ${{ steps.source.outputs.release_tag }}
         run: |
-          $info = Get-Content -Raw -Encoding UTF8 build/windows/info.json | ConvertFrom-Json
-          $version = $info.fixed.file_version
+          $tag = $env:RELEASE_TAG
+          if (!$tag -and $env:GITHUB_REF_TYPE -ceq 'tag') { $tag = $env:GITHUB_REF_NAME }
+          if ($tag -and $tag -cnotmatch '^v\d+\.\d+\.\d+$') { throw "Invalid release tag: $tag" }
+          if (Test-Path -LiteralPath 'build/windows/version.ps1') {
+            if ($tag) {
+              $version = & ./build/windows/version.ps1 -Version $tag.Substring(1)
+            } else {
+              $version = & ./build/windows/version.ps1
+            }
+          } else {
+            # Recovery of a tag created before tag-driven Windows metadata.
+            $info = Get-Content -Raw -Encoding UTF8 build/windows/info.json | ConvertFrom-Json
+            $version = $info.fixed.file_version
+          }
           if ($version -cnotmatch '^\d+\.\d+\.\d+$') {
             throw "Invalid release version: $version"
           }
-          $tag = $env:RELEASE_TAG
-          if (!$tag -and $env:GITHUB_REF_TYPE -ceq 'tag') { $tag = $env:GITHUB_REF_NAME }
           if ($tag -and $tag -cne "v$version") {
             throw "Tag $tag does not match the package version v$version"
           }
@@ -72,6 +83,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "archive=ContextX-$version-windows-x64.zip" >> $env:GITHUB_OUTPUT
           "commit=$commit" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - uses: actions/setup-go@v7
         with:
@@ -96,7 +108,14 @@ jobs:
 
       - name: Build Windows x64 package
         shell: pwsh
-        run: ./package/scripts/build-release.ps1
+        env:
+          BUILD_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if (Test-Path -LiteralPath 'build/windows/version.ps1') {
+            ./package/scripts/build-release.ps1 -Version $env:BUILD_VERSION
+          } else {
+            ./package/scripts/build-release.ps1
+          }
 
       - name: Run Go and native tests
         shell: pwsh
@@ -122,7 +141,7 @@ jobs:
             foreach ($file in @('ContextX.exe', 'MenuEnum.exe', 'layout/ContextMenu.dll',
                 'layout/ContextXMenuWorker.exe', 'layout/TestCommand.exe',
                 'layout/Assets/logo44.png', 'layout/Assets/logo150.png', 'LICENSE',
-                'licenses/Wails-MIT.txt', 'Inter Font License.txt')) {
+                'licenses/Wails-MIT.txt')) {
               if ("$root/$file" -cnotin $entries) { throw "Missing or empty ZIP entry: $file" }
             }
           } finally {

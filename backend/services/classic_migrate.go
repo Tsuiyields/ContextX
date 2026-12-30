@@ -2,10 +2,8 @@ package services
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/Tsuiyields/contextx/backend/models"
@@ -80,23 +78,7 @@ func (m *ClassicMigrator) migrateScannedRefs(refs []MigrationRef, scan *ClassicS
 	}
 
 	report := &MigrationReport{Imported: []string{}, Duplicate: []string{}, Failed: []string{}}
-	resolved := make([]MigrationRef, 0, len(refs))
-	for _, ref := range refs {
-		if !strings.EqualFold(ref.Kind, "shellex") && ref.SubVerb == "" {
-			if entry, ok := staticIndex[ref.staticKey()]; ok {
-				handler, recoverable, err := resolveLegacySevenZip(entry.Root, entry.Verb, entry.Display, entry.Command, scan.Shellex)
-				if err != nil {
-					report.Failed = append(report.Failed, fmt.Sprintf("%s: %v", entry.Display, err))
-					continue
-				}
-				if recoverable {
-					ref = handler
-				}
-			}
-		}
-		resolved = append(resolved, ref)
-	}
-	units := groupMigrationRefs(resolved)
+	units := groupMigrationRefs(refs)
 	for _, u := range units {
 		switch u.kind {
 		case "shellex-group":
@@ -130,7 +112,7 @@ func groupMigrationRefs(refs []MigrationRef) []migrationUnit {
 		isShellex := strings.EqualFold(ref.Kind, "shellex")
 		switch {
 		case isShellex && ref.Verb == "":
-			// Older aliases and the real handler can be selected together.
+			// Repeated handler selections for the same scope share one group.
 			key := ref.Root + "|" + strings.ToLower(strings.Trim(strings.TrimSpace(ref.CLSID), "{}"))
 			if index, ok := shellexGroupIndex[key]; ok {
 				group := &units[index].ref
@@ -161,60 +143,6 @@ func groupMigrationRefs(refs []MigrationRef) []migrationUnit {
 	}
 
 	return units
-}
-
-// Old ContextX versions wrote a static verb with an empty EXE for grouped
-// 7-Zip entries. Recover that alias only when the real 7-Zip COM handler is
-// registered for the same context. Never guess an EXE or invent its arguments.
-func resolveLegacySevenZip(root, verb, display, command string, handlers []ClassicShellex) (MigrationRef, bool, error) {
-	verb = strings.TrimPrefix(strings.ToLower(verb), "contextx.program.")
-	if lastDash := strings.LastIndexByte(verb, '-'); lastDash >= 0 {
-		if n, err := strconv.Atoi(verb[lastDash+1:]); err == nil && n >= 2 {
-			verb = verb[:lastDash]
-		}
-	}
-	if !isSevenZipAlias(verb) || !isSevenZipAlias(display) {
-		return MigrationRef{}, false, nil
-	}
-	if _, err := ParseClassicCommand(command); !errors.Is(err, errClassicCommandNoExecutable) {
-		return MigrationRef{}, false, nil
-	}
-
-	want := scopeForRoot(root)
-	if want == ([3]bool{}) {
-		return MigrationRef{}, true, fmt.Errorf("%w: 此处没有可用的 7-Zip 处理器", ErrInvalidInput)
-	}
-	var registered [3]bool
-	var name string
-	for _, handler := range handlers {
-		if !strings.EqualFold(handler.CLSID, sevenZipCLSID) || strings.TrimSpace(handler.DLL) == "" {
-			continue
-		}
-		for i, scope := range scopeForRoot(handler.Root) {
-			registered[i] = registered[i] || scope
-		}
-		if name == "" || handler.Root == root {
-			name = handler.Name
-		}
-	}
-	for i, required := range want {
-		if required && !registered[i] {
-			return MigrationRef{}, true, fmt.Errorf("%w: 这个旧菜单没有可执行程序，且当前作用域未注册 7-Zip Shell 扩展", ErrInvalidInput)
-		}
-	}
-	if name == "" {
-		name = "7-Zip"
-	}
-	return MigrationRef{Kind: "shellex", Root: root, CLSID: sevenZipCLSID, DisplayName: name, AsGroup: true}, true, nil
-}
-
-func isSevenZipAlias(value string) bool {
-	switch strings.NewReplacer(" ", "", "-", "").Replace(strings.ToLower(strings.TrimSpace(value))) {
-	case "7z", "7zip", "7zipshellextension":
-		return true
-	default:
-		return false
-	}
 }
 
 func (m *ClassicMigrator) installMigrated(input models.CreateProgramInput, report *MigrationReport, registry *PackageRegistry) {
@@ -297,7 +225,7 @@ func listedClassicVerb(items []ClassicVerbInfo, root, verb string) (string, []Cl
 // PreviewClassicVerb reads the group that will be migrated without saving
 // configuration or registering a package.
 func (m *ClassicMigrator) PreviewClassicVerb(root, verb string) (*ClassicMigrationPreview, error) {
-	items, handlers, err := ListClassicMenuItems()
+	items, _, err := ListClassicMenuItems()
 	if err != nil {
 		return nil, err
 	}
@@ -311,31 +239,10 @@ func (m *ClassicMigrator) PreviewClassicVerb(root, verb string) (*ClassicMigrati
 			preview.Items = append(preview.Items, ClassicMigrationChoice{Verb: item.SubVerb, Display: item.Display})
 		}
 	}
-	if len(preview.Items) != 0 {
-		return preview, nil
-	}
-	entry := entries[0]
-	handler, matched, err := resolveLegacySevenZip(entry.Root, entry.Verb, entry.Display, entry.Command, handlers)
-	if err != nil {
-		return nil, err
-	}
-	if !matched {
-		if entry.Command == "" {
-			return nil, fmt.Errorf("%w: 此菜单项没有可迁移的命令", ErrInvalidInput)
-		}
-		return preview, nil
-	}
-	children, err := m.enumerateShellex(handler.CLSID, handler.Root)
-	if err != nil {
-		return nil, err
-	}
-	for _, child := range children {
-		if child.Verb != "" && child.Display != "" {
-			preview.Items = append(preview.Items, ClassicMigrationChoice{Verb: child.Verb, Display: child.Display})
-		}
-	}
 	if len(preview.Items) == 0 {
-		return nil, fmt.Errorf("%w: 此扩展没有可迁移的子项", ErrInvalidInput)
+		if _, err := ParseClassicCommand(entries[0].Command); err != nil {
+			return nil, err
+		}
 	}
 	return preview, nil
 }
@@ -346,32 +253,21 @@ func (m *ClassicMigrator) PreviewClassicVerb(root, verb string) (*ClassicMigrati
 // The created program's classic copy is hidden (classic_disabled) so the
 // original classic entry stays the only classic presence.
 func (m *ClassicMigrator) MigrateClassicVerb(root, verb string, subVerbs []string) (*MigrationReport, error) {
-	items, handlers, err := ListClassicMenuItems()
+	items, _, err := ListClassicMenuItems()
 	if err != nil {
 		return nil, err
 	}
-	return m.migrateListedClassicVerb(root, verb, subVerbs, items, handlers, NewPackageRegistry(m.db))
+	return m.migrateListedClassicVerb(root, verb, subVerbs, items, NewPackageRegistry(m.db))
 }
 
 func (m *ClassicMigrator) migrateListedClassicVerb(root, verb string, subVerbs []string,
-	items []ClassicVerbInfo, handlers []ClassicShellex, registry *PackageRegistry) (*MigrationReport, error) {
+	items []ClassicVerbInfo, registry *PackageRegistry) (*MigrationReport, error) {
 	_, entries, err := listedClassicVerb(items, root, verb)
 	if err != nil {
 		return nil, err
 	}
-	snapshot := classicMigrationSnapshot(entries, handlers)
+	snapshot := classicMigrationSnapshot(entries, nil)
 	if entries[0].SubVerb == "" {
-		entry := entries[0]
-		if handler, matched, err := resolveLegacySevenZip(entry.Root, entry.Verb, entry.Display, entry.Command, handlers); matched {
-			if err != nil {
-				return nil, err
-			}
-			if subVerbs != nil && len(subVerbs) == 0 {
-				return nil, fmt.Errorf("%w: 请至少选择一个子项", ErrInvalidInput)
-			}
-			handler.Verbs = subVerbs
-			return m.migrateScannedRefs([]MigrationRef{handler}, snapshot, registry)
-		}
 		if len(subVerbs) != 0 {
 			return nil, fmt.Errorf("%w: 所选子项已变化，请重新打开迁移窗口", ErrInvalidInput)
 		}

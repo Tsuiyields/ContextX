@@ -223,13 +223,10 @@ const app = bindings as {
   OpenAppExtensionsSettings(): Promise<void>
   AddClassicVerb(root: string, verb: string, display: string, command: string, icon?: string): Promise<void>
   SetClassicVerbDisabled(root: string, verb: string, disabled: boolean): Promise<void>
-  DeleteClassicVerb(root: string, verb: string): Promise<void>
-  DeleteClassicVerbSystem(root: string, verb: string): Promise<void>
   SetShellexBlocked(clsid: string, blocked: boolean): Promise<void>
   UninstallContextMenuPackage(family: string): Promise<void>
   MigrateClassicVerb(root: string, verb: string, subVerbs: string[]): Promise<MigrationReport>
   MigrateShellexHandler(root: string, clsid: string, displayName: string, verbs: string[]): Promise<MigrationReport>
-  DeleteShellexHandler(root: string, handler: string): Promise<void>
   GetExtensionPreferences(): Promise<ExtensionPreference[]>
   SetExtensionPreference(family: string, enabled: boolean): Promise<void>
   GetExtensionsSubmenu(): Promise<[boolean, boolean]>
@@ -287,12 +284,10 @@ export const api = {
     app.AddClassicVerb(root, verb, display, command, icon ?? ''),
   setClassicVerbDisabled: (root: string, verb: string, disabled: boolean) =>
     app.SetClassicVerbDisabled(root, verb, disabled),
-  deleteClassicVerb: (root: string, verb: string) => app.DeleteClassicVerb(root, verb),
   removeClassicVerb: (root: string, verb: string, subVerb: string): Promise<void> =>
     Call.ByName('main.App.SetClassicVerbRemoved', root, verb, subVerb, true),
   removeClassicShellex: (clsid: string): Promise<void> =>
     Call.ByName('main.App.SetClassicShellexRemoved', clsid, true),
-  deleteClassicVerbSystem: (root: string, verb: string) => app.DeleteClassicVerbSystem(root, verb),
   setShellexBlocked: (clsid: string, blocked: boolean) => app.SetShellexBlocked(clsid, blocked),
   uninstallContextMenuPackage: (family: string) => app.UninstallContextMenuPackage(family),
   migrateClassicVerb: (root: string, verb: string, subVerbs: string[]) => app.MigrateClassicVerb(root, verb, subVerbs),
@@ -300,7 +295,6 @@ export const api = {
     Call.ByName('main.App.PreviewClassicVerbMigration', root, verb),
   migrateShellexHandler: (root: string, clsid: string, displayName: string, verbs: string[]) =>
     app.MigrateShellexHandler(root, clsid, displayName, verbs),
-  deleteShellexHandler: (root: string, handler: string) => app.DeleteShellexHandler(root, handler),
 }
 
 export const emptyInput = (): CreateProgramInput => ({

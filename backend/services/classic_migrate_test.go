@@ -18,7 +18,7 @@ func TestClassicConfirmationMigratesOnlySelectedChildren(t *testing.T) {
 	}
 
 	for _, selection := range [][]string{{}, {"stale"}} {
-		if _, err := m.migrateListedClassicVerb("*", "tools", selection, entries, nil, nil); !errors.Is(err, ErrInvalidInput) {
+		if _, err := m.migrateListedClassicVerb("*", "tools", selection, entries, nil); !errors.Is(err, ErrInvalidInput) {
 			t.Fatalf("selection %v should fail, got %v", selection, err)
 		}
 	}
@@ -26,7 +26,7 @@ func TestClassicConfirmationMigratesOnlySelectedChildren(t *testing.T) {
 		t.Fatalf("invalid selections changed the configuration: %+v, err=%v", all, err)
 	}
 
-	report, err := m.migrateListedClassicVerb("*", "tools", []string{"two"}, entries, nil, nil)
+	report, err := m.migrateListedClassicVerb("*", "tools", []string{"two"}, entries, nil)
 	if err != nil || len(report.Imported) != 1 || len(report.Failed) != 0 {
 		t.Fatalf("expected successful migration, report=%+v err=%v", report, err)
 	}
@@ -59,7 +59,7 @@ func TestBatchAndSingleMigrationShareIdentityAndHideClassicCopy(t *testing.T) {
 	if err != nil || len(report.Imported) != 3 || len(report.Duplicate) != 0 || len(report.Failed) != 0 {
 		t.Fatalf("different scopes or arguments must not be collapsed: report=%+v err=%v", report, err)
 	}
-	report, err = m.migrateListedClassicVerb("*", "edit", []string{}, entries, nil, nil)
+	report, err = m.migrateListedClassicVerb("*", "edit", []string{}, entries, nil)
 	if err != nil || len(report.Duplicate) != 1 || len(report.Imported) != 0 {
 		t.Fatalf("single migration did not recognize bulk import: report=%+v err=%v", report, err)
 	}
@@ -75,6 +75,7 @@ func TestBatchAndSingleMigrationShareIdentityAndHideClassicCopy(t *testing.T) {
 }
 
 func TestShellexConfirmationRejectsMissingSelection(t *testing.T) {
+	const clsid = "{12345678-1234-1234-1234-123456789ABC}"
 	programs, config := newTestServices(t)
 	m := &ClassicMigrator{
 		db: programs.db, programs: programs, config: config,
@@ -82,10 +83,10 @@ func TestShellexConfirmationRejectsMissingSelection(t *testing.T) {
 			return []ShellexItem{{Verb: "first", Display: "First"}, {Verb: "second", Display: "Second"}}, nil
 		},
 	}
-	if _, err := m.MigrateShellexHandler("*", sevenZipCLSID, "Tools", []string{}); !errors.Is(err, ErrInvalidInput) {
+	if _, err := m.MigrateShellexHandler("*", clsid, "Tools", []string{}); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("explicit empty selection should fail, got %v", err)
 	}
-	ref := MigrationRef{Kind: "shellex", Root: "*", CLSID: sevenZipCLSID, DisplayName: "Tools", Verbs: []string{"second", "stale"}}
+	ref := MigrationRef{Kind: "shellex", Root: "*", CLSID: clsid, DisplayName: "Tools", Verbs: []string{"second", "stale"}}
 	report := &MigrationReport{}
 	m.migrateShellexGroup(ref, report, nil)
 	if len(report.Imported) != 0 || len(report.Failed) != 1 {
@@ -148,7 +149,8 @@ func TestClassicMigrationKeepsValidGroupChildren(t *testing.T) {
 	}
 }
 
-func TestClassicMigrationRecoversLegacySevenZipAliases(t *testing.T) {
+func TestClassicMigrationRequiresExplicitSevenZipHandler(t *testing.T) {
+	const sevenZipCLSID = "{23170F69-40C1-278A-1000-000100020000}"
 	programs, config := newTestServices(t)
 	scans := 0
 	migrator := &ClassicMigrator{
@@ -174,14 +176,20 @@ func TestClassicMigrationRecoversLegacySevenZipAliases(t *testing.T) {
 			{Root: "*", Name: "7-Zip", Handler: "7-Zip", CLSID: sevenZipCLSID, DLL: `C:\Program Files\7-Zip\7-zip.dll`},
 		},
 	}
+	handler := MigrationRef{Kind: "shellex", Root: "*", CLSID: sevenZipCLSID, DisplayName: "7-Zip"}
 	report, err := migrator.migrateScannedRefs([]MigrationRef{
 		{Root: "*", Verb: "7-zip-shell-extension-2"},
 		{Root: "*", Verb: "7z"},
 		{Root: "*", Verb: "unrelated"},
+		handler,
 	}, scan, nil)
-	if err != nil || len(report.Imported) != 1 || len(report.Failed) != 1 ||
-		!strings.Contains(report.Failed[0], "Unrelated") || scans != 1 {
-		t.Fatalf("wanted one shared handler group and one unrelated error; report=%+v scans=%d err=%v", report, scans, err)
+	if err != nil || len(report.Imported) != 1 || len(report.Failed) != 3 || scans != 1 {
+		t.Fatalf("only the explicit handler should import; report=%+v scans=%d err=%v", report, scans, err)
+	}
+	for _, failure := range report.Failed {
+		if !strings.Contains(failure, "classic command has no executable") {
+			t.Fatalf("expected ordinary static command validation, got %q", failure)
+		}
 	}
 	all, err := programs.List()
 	if err != nil {
@@ -191,18 +199,8 @@ func TestClassicMigrationRecoversLegacySevenZipAliases(t *testing.T) {
 		all[0].Children[0].Executable != "shellex://"+sevenZipCLSID+"?verb=SevenZip.Open.7z" {
 		t.Fatalf("migration did not retain the original 7-Zip verbs: %+v", all)
 	}
-	report, err = migrator.migrateScannedRefs([]MigrationRef{{Root: "*", Verb: "7z"}}, scan, nil)
+	report, err = migrator.migrateScannedRefs([]MigrationRef{handler}, scan, nil)
 	if err != nil || len(report.Duplicate) != 1 || len(report.Imported) != 0 {
 		t.Fatalf("same handler should not be imported twice: %+v err=%v", report, err)
-	}
-}
-
-func TestLegacySevenZipAliasRequiresMatchingRegistration(t *testing.T) {
-	handlers := []ClassicShellex{{Root: "Directory", CLSID: sevenZipCLSID, DLL: "7-zip.dll"}}
-	if _, matched, err := resolveLegacySevenZip("*", "7z", "7z", `"" "%1"`, handlers); !matched || err == nil {
-		t.Fatal("folder-only handler must not be used for file menus")
-	}
-	if _, matched, err := resolveLegacySevenZip("Directory", "7z", "7z", `"C:\7zG.exe" x "%1"`, handlers); matched || err != nil {
-		t.Fatal("an actual EXE command must not be replaced with a COM proxy")
 	}
 }

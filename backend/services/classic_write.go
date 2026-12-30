@@ -24,11 +24,6 @@ func notifyShellChanged() {
 	procSHChangeNotify.Call(shcneAssocChanged, shcnfIDList, 0, 0)
 }
 
-// DeleteClassicVerbSystem is retained for existing bindings; system menus cannot be deleted.
-func DeleteClassicVerbSystem(root, verb string) error {
-	return fmt.Errorf("%w: 系统或其他软件的菜单项只能停用", ErrInvalidInput)
-}
-
 var validRoots = map[string]string{
 	`*`:                    `*\shell`,
 	`AllFilesystemObjects`: `AllFilesystemObjects\shell`,

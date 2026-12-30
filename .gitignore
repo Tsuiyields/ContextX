@@ -4,6 +4,7 @@
 /bin/
 /backend/bin/
 /build/bin/
+/build/windows/generated/
 /dist/
 /release/
 /ContextX-*-windows-x64*.zip
@@ -39,15 +40,6 @@ node_modules/
 /frontend/.vite/
 /frontend/coverage/
 *.tsbuildinfo
-
-# Local outputs from the Wails platform templates
-/build/android/.gradle/
-/build/android/.kotlin/
-/build/android/build/
-/build/android/app/build/
-/build/android/local.properties
-/build/ios/DerivedData/
-xcuserdata/
 
 # Local data and temporary files
 /data/

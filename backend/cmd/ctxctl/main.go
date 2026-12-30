@@ -13,13 +13,11 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"text/tabwriter"
 
 	"github.com/Tsuiyields/contextx/backend/database"
 	"github.com/Tsuiyields/contextx/backend/models"
 	"github.com/Tsuiyields/contextx/backend/services"
-	"github.com/Tsuiyields/contextx/backend/shell"
 )
 
 func main() {
@@ -107,13 +105,6 @@ func main() {
 		fmt.Printf("allocated slots (%d/%d): %v\n", len(allocated), services.MaxSlots, allocated)
 	case "list-classic":
 		listClassic()
-	case "gen-manifests":
-		needArgs(3)
-		version := "1.0.0.1"
-		if len(os.Args) >= 4 {
-			version = os.Args[3]
-		}
-		genManifests(os.Args[2], version)
 	case "status":
 		dbPath, _ := database.DefaultPath()
 		cfgPath, _ := services.DefaultConfigPath()
@@ -179,36 +170,6 @@ func seedDemo(programs *services.ProgramService, config *services.ConfigService)
 	}
 	rev, _ := config.CurrentRevision()
 	fmt.Printf("exported revision %d -> %s\n", rev, path)
-}
-
-// genManifests writes one sparse manifest per slot into <out>/Menu<N>/,
-// using the same CLSIDs as slots.h (cross-checked by manifest_test).
-// Version must INCREASE whenever the shared DLL layout changes
-// (dev-mode re-register rejects same-version updates).
-func genManifests(outDir, version string) {
-	for slot := 1; slot <= services.MaxSlots; slot++ {
-		xml, err := shell.GenerateManifest(shell.ManifestOptions{
-			Slot:        slot,
-			Version:     version,
-			DisplayName: fmt.Sprintf("ContextX %d", slot),
-			PackageName: fmt.Sprintf("ContextX.Menu%d", slot),
-			Publisher:   "CN=ContextX Local",
-		})
-		if err != nil {
-			fatal("generate slot %d: %v", slot, err)
-		}
-		dir := filepath.Join(outDir, fmt.Sprintf("Menu%d", slot))
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			fatal("mkdir %s: %v", dir, err)
-		}
-		// AppxManifest.xml is the name deployment expects; install-all copies
-		// it into each external location verbatim.
-		target := filepath.Join(dir, "AppxManifest.xml")
-		if err := os.WriteFile(target, []byte(xml), 0o644); err != nil {
-			fatal("write %s: %v", target, err)
-		}
-		fmt.Printf("wrote %s\n", target)
-	}
 }
 
 func needArgs(n int) {

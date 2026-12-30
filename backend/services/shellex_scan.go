@@ -12,8 +12,6 @@ import (
 	"time"
 )
 
-const sevenZipCLSID = "{23170F69-40C1-278A-1000-000100020000}"
-
 // ShellexItem is one menu item a legacy COM handler added during live
 // enumeration (via the MenuEnum.exe helper).
 type ShellexItem struct {

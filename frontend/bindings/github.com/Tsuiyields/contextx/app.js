@@ -72,41 +72,11 @@ export function CreateProgram(input) {
 }
 
 /**
- * DeleteClassicVerb removes a user-created classic verb.
- * @param {string} root
- * @param {string} verb
- * @returns {$CancellablePromise<void>}
- */
-export function DeleteClassicVerb(root, verb) {
-    return $Call.ByID(3280915551, root, verb);
-}
-
-/**
- * DeleteClassicVerbSystem is retained for compatibility; system verbs cannot be deleted.
- * @param {string} root
- * @param {string} verb
- * @returns {$CancellablePromise<void>}
- */
-export function DeleteClassicVerbSystem(root, verb) {
-    return $Call.ByID(1605391582, root, verb);
-}
-
-/**
  * @param {string} id
  * @returns {$CancellablePromise<void>}
  */
 export function DeleteProgram(id) {
     return $Call.ByID(1767601858, id);
-}
-
-/**
- * DeleteShellexHandler is retained for compatibility; external handlers can only be blocked.
- * @param {string} root
- * @param {string} handler
- * @returns {$CancellablePromise<void>}
- */
-export function DeleteShellexHandler(root, handler) {
-    return $Call.ByID(2826529319, root, handler);
 }
 
 /**
@@ -288,18 +258,6 @@ export function MigrateShellexHandler(root, clsid, displayName, verbs) {
 }
 
 /**
- * MigrateToDynamicPackages moves legacy slot-bound programs onto
- * per-program dynamic packages (named after the program) and presets their
- * main-menu toggle. One UAC per legacy program.
- * @returns {$CancellablePromise<services$0.DynamicMigrationReport | null>}
- */
-export function MigrateToDynamicPackages() {
-    return $Call.ByID(1766321081).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType21($result);
-    }));
-}
-
-/**
  * OpenAppExtensionsSettings jumps to Settings → 个性化 → 上下文菜单, where
  * the per-package "show in main context menu" toggles live.
  * @returns {$CancellablePromise<void>}
@@ -324,7 +282,7 @@ export function OpenDeveloperSettings() {
  */
 export function PreviewClassicVerbMigration(root, verb) {
     return $Call.ByID(3865354640, root, verb).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType23($result);
+        return $$createType21($result);
     }));
 }
 
@@ -376,24 +334,13 @@ export function RestoreRemovedMenuItem(id) {
 }
 
 /**
- * RetireLegacySlotPackages removes the pre-registered ContextX.Menu1..8
- * packages after migration. Per-user; no elevation.
- * @returns {$CancellablePromise<string[]>}
- */
-export function RetireLegacySlotPackages() {
-    return $Call.ByID(1046013836).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType2($result);
-    }));
-}
-
-/**
  * ScanClassicMenus enumerates legacy (shift+right-click) static verbs and
  * shellex handlers for the migration preview.
  * @returns {$CancellablePromise<services$0.ClassicScanResult | null>}
  */
 export function ScanClassicMenus() {
     return $Call.ByID(2957087164).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType25($result);
+        return $$createType23($result);
     }));
 }
 
@@ -405,7 +352,7 @@ export function ScanClassicMenus() {
  */
 export function ScanContextMenuExtensionItems() {
     return $Call.ByID(3722500003).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType27($result);
+        return $$createType25($result);
     }));
 }
 
@@ -416,7 +363,7 @@ export function ScanContextMenuExtensionItems() {
  */
 export function ScanShellexItems(clsid) {
     return $Call.ByID(102635257, clsid).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType29($result);
+        return $$createType27($result);
     }));
 }
 
@@ -428,7 +375,7 @@ export function ScanShellexItems(clsid) {
  */
 export function ScanShellexItemsForRoot(clsid, root) {
     return $Call.ByID(1436312428, clsid, root).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType29($result);
+        return $$createType27($result);
     }));
 }
 
@@ -583,13 +530,11 @@ const $$createType16 = services$0.RemovedMenuItem.createFrom;
 const $$createType17 = $Create.Array($$createType16);
 const $$createType18 = services$0.MigrationReport.createFrom;
 const $$createType19 = $Create.Nullable($$createType18);
-const $$createType20 = services$0.DynamicMigrationReport.createFrom;
+const $$createType20 = services$0.ClassicMigrationPreview.createFrom;
 const $$createType21 = $Create.Nullable($$createType20);
-const $$createType22 = services$0.ClassicMigrationPreview.createFrom;
+const $$createType22 = services$0.ClassicScanResult.createFrom;
 const $$createType23 = $Create.Nullable($$createType22);
-const $$createType24 = services$0.ClassicScanResult.createFrom;
-const $$createType25 = $Create.Nullable($$createType24);
-const $$createType26 = services$0.ContextMenuExtensionItem.createFrom;
+const $$createType24 = services$0.ContextMenuExtensionItem.createFrom;
+const $$createType25 = $Create.Array($$createType24);
+const $$createType26 = services$0.ShellexItem.createFrom;
 const $$createType27 = $Create.Array($$createType26);
-const $$createType28 = services$0.ShellexItem.createFrom;
-const $$createType29 = $Create.Array($$createType28);

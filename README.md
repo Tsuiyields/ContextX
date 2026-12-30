@@ -30,7 +30,9 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
 powershell -NoProfile -ExecutionPolicy Bypass -File .\package\scripts\build-release.ps1
 ```
 
-确保 `wails3` 位于 `PATH`。构建脚本会生成 `dist/ContextX-<版本>-windows-x64.zip`，不会安装或注册系统扩展。
+确保 `wails3` 位于 `PATH`。ContextX 仅支持 Windows；完整发布包面向 Windows x64。构建脚本会生成 `dist/ContextX-<版本>-windows-x64.zip`，不会安装或注册系统扩展。
+
+版本由 Git 标签驱动。推送 `vX.Y.Z` 标签时，发布工作流用该版本生成 ZIP 名、EXE 文件及产品版本和 Windows 清单，不需要改版本模板。无标签的本地构建使用 `0.0.0`，平时使用当前提交可达的最新正式标签；也可以用 `-Version X.Y.Z` 显式指定本地构建版本。
 
 运行测试（先构建前端，因为 Go 会嵌入前端产物）：
 
@@ -44,4 +46,4 @@ go test -mod=readonly ./...
 
 ## 开源许可
 
-ContextX 自有代码和文档采用 [MIT 许可](./LICENSE)。第三方内容仍按各自的许可分发，例如 [Wails](./licenses/Wails-MIT.txt) 和 [Inter 字体](./frontend/Inter%20Font%20License.txt)。
+ContextX 自有代码和文档采用 [MIT 许可](./LICENSE)。第三方内容仍按各自的许可分发，例如 [Wails](./licenses/Wails-MIT.txt)。

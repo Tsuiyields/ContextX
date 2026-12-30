@@ -11,7 +11,6 @@ export {
     ClassicShellex,
     ClassicVerbInfo,
     ContextMenuExtensionItem,
-    DynamicMigrationReport,
     ExtensionPreference,
     LaunchInput,
     MigrationRef,

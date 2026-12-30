@@ -1,7 +1,6 @@
 package services
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -204,8 +203,6 @@ func stripAccelerator(s string) string {
 
 // --- Migration -------------------------------------------------------------
 
-var errClassicCommandNoExecutable = errors.New("classic command has no executable")
-
 // ParsedCommand splits a classic command line into exe + ContextX template.
 type ParsedCommand struct {
 	Executable string
@@ -218,7 +215,7 @@ type ParsedCommand struct {
 func ParseClassicCommand(cmd string) (*ParsedCommand, error) {
 	cmd = strings.TrimSpace(cmd)
 	if cmd == "" {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidInput, errClassicCommandNoExecutable)
+		return nil, fmt.Errorf("%w: classic command has no executable", ErrInvalidInput)
 	}
 
 	rest := cmd
@@ -251,7 +248,7 @@ func ParseClassicCommand(cmd string) (*ParsedCommand, error) {
 	}
 
 	if strings.TrimSpace(exe) == "" {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidInput, errClassicCommandNoExecutable)
+		return nil, fmt.Errorf("%w: classic command has no executable", ErrInvalidInput)
 	}
 
 	// ProgramService validates the target when importing it.

@@ -593,34 +593,6 @@ func (s *ProgramService) UpdatePackageInfo(id, packageName, version string) erro
 	return nil
 }
 
-// AssignPackageIdentity binds a CLSID + package name to a program (dynamic
-// migration of legacy slot programs).
-func (s *ProgramService) AssignPackageIdentity(id, clsid, packageName string) error {
-	_, err := s.db.Exec(`UPDATE context_programs SET clsid = ?, package_name = ?, package_version = '1.0.0.0' WHERE id = ?`,
-		clsid, packageName, id)
-	if err != nil {
-		return fmt.Errorf("assign package identity to %s: %w", id, err)
-	}
-	return nil
-}
-
-// ClearAllSlots drops slot bindings and frees the slot registry: the slot
-// era is over, every program is its own dynamic package.
-func (s *ProgramService) ClearAllSlots() error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return fmt.Errorf("begin clear slots: %w", err)
-	}
-	defer tx.Rollback()
-	if _, err := tx.Exec(`UPDATE context_programs SET slot_id = NULL`); err != nil {
-		return fmt.Errorf("clear slot ids: %w", err)
-	}
-	if _, err := tx.Exec(`UPDATE context_slot_registry SET allocated = 0, program_id = NULL`); err != nil {
-		return fmt.Errorf("clear slot registry: %w", err)
-	}
-	return tx.Commit()
-}
-
 // BumpVersion increments the last component of a manifest version.
 func BumpVersion(version string) string {
 	parts := strings.Split(version, ".")

@@ -1,15 +1,15 @@
 # Build a portable Windows x64 release; does not register any app packages.
-param([ValidatePattern('^[a-z0-9]+(-[a-z0-9]+)*$')][string]$Variant)
+param(
+    [ValidatePattern('^[a-z0-9]+(-[a-z0-9]+)*$')][string]$Variant,
+    [string]$Version
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $frontend = Join-Path $repo 'frontend'
 $shell = Join-Path $repo 'shell-extension'
-$infoFile = Join-Path $repo 'build\windows\info.json'
-$version = (Get-Content -LiteralPath $infoFile -Raw | ConvertFrom-Json).fixed.file_version
-if ($version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') {
-    throw "Invalid Windows release version: $version"
-}
+$versionScript = Join-Path $repo 'build/windows/version.ps1'
+$version = & $versionScript -Version $Version
 
 $archiveName = "ContextX-$version-windows-x64"
 if ($Variant) {
@@ -26,7 +26,7 @@ $zip = Join-Path $stage "$archiveName.zip"
 Push-Location $repo
 try {
     $platform = (go env GOOS GOARCH) -join '/'
-    if ($LASTEXITCODE -ne 0 -or $platform -ne 'windows/amd64') {
+    if ($LASTEXITCODE -ne 0 -or $env:OS -ne 'Windows_NT' -or $platform -ne 'windows/amd64') {
         throw 'A Windows amd64 Go build environment is required.'
     }
     if (Get-ChildItem -Path (Join-Path $repo '*.syso') -File) {
@@ -40,11 +40,10 @@ try {
     & (Join-Path $PSScriptRoot 'build.ps1') -Configuration Release
 
     New-Item -ItemType Directory -Path $bundle -Force | Out-Null
-    $icon = Join-Path $stage 'contextx.ico'
-    wails3 generate icons -input 'build/appicon.png' -windowsfilename $icon -macfilename (Join-Path $stage 'unused.icns')
-    if ($LASTEXITCODE -ne 0) { throw 'App icon generation failed' }
+    $metadata = Join-Path $stage 'metadata'
+    $null = & $versionScript -Version $version -OutputDirectory $metadata
     try {
-        wails3 generate syso -arch amd64 -icon $icon -manifest 'build/windows/wails.exe.manifest' -info $infoFile -out $resource
+        wails3 generate syso -arch amd64 -icon 'build/windows/icon.ico' -manifest (Join-Path $metadata 'wails.exe.manifest') -info (Join-Path $metadata 'info.json') -out $resource
         if ($LASTEXITCODE -ne 0) { throw 'Windows resource generation failed' }
         go build -mod=readonly -tags production -trimpath -buildvcs=false '-ldflags=-w -s -H windowsgui' -o (Join-Path $bundle 'ContextX.exe') .
         if ($LASTEXITCODE -ne 0) { throw 'ContextX build failed' }
@@ -55,7 +54,6 @@ try {
     Copy-Item -LiteralPath (Join-Path $shell 'build\bin\Release\MenuEnum.exe') -Destination $bundle
     Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination $bundle
     Copy-Item -LiteralPath (Join-Path $repo 'licenses') -Destination $bundle -Recurse
-    Copy-Item -LiteralPath (Join-Path $frontend 'Inter Font License.txt') -Destination $bundle
     $layout = Join-Path $bundle 'layout'
     New-Item -ItemType Directory -Path $layout | Out-Null
     $sourceLayout = Join-Path $shell 'out\layout'

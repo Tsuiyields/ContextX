@@ -163,11 +163,6 @@ func (a *App) SetClassicVerbDisabled(root, verb string, disabled bool) error {
 	return services.SetClassicVerbDisabled(root, verb, disabled)
 }
 
-// DeleteClassicVerb removes a user-created classic verb.
-func (a *App) DeleteClassicVerb(root, verb string) error {
-	return services.DeleteClassicVerbFromHKCU(root, verb)
-}
-
 // SetClassicVerbRemoved removes or restores an entry for the current user.
 func (a *App) SetClassicVerbRemoved(root, verb, subVerb string, removed bool) error {
 	a.menuMu.Lock()
@@ -188,20 +183,10 @@ func (a *App) SetClassicShellexRemoved(clsid string, removed bool) error {
 	return a.removed.Restore(services.ClassicShellexRemovalID(clsid), a.restoreRemovedProgram)
 }
 
-// DeleteClassicVerbSystem is retained for compatibility; system verbs cannot be deleted.
-func (a *App) DeleteClassicVerbSystem(root, verb string) error {
-	return services.DeleteClassicVerbSystem(root, verb)
-}
-
 // SetShellexBlocked blocks / unblocks a COM context-menu handler for the
 // current user.
 func (a *App) SetShellexBlocked(clsid string, blocked bool) error {
 	return services.SetShellexBlocked(clsid, blocked)
-}
-
-// DeleteShellexHandler is retained for compatibility; external handlers can only be blocked.
-func (a *App) DeleteShellexHandler(root, handler string) error {
-	return services.DeleteShellexHandler(root, handler)
 }
 
 // MigrateShellexHandler migrates a whole shellex handler: live-enumerates
@@ -271,38 +256,6 @@ func (a *App) RepairExtensionPreferences() ([]string, error) {
 		}
 	}
 	return fixed, nil
-}
-
-// MigrateToDynamicPackages moves legacy slot-bound programs onto
-// per-program dynamic packages (named after the program) and presets their
-// main-menu toggle. One UAC per legacy program.
-func (a *App) MigrateToDynamicPackages() (*services.DynamicMigrationReport, error) {
-	a.menuMu.Lock()
-	defer a.menuMu.Unlock()
-	mig := services.NewDynamicMigration(a.db)
-	report, err := mig.Run()
-	if err != nil {
-		return report, err
-	}
-	if _, err := a.config.Export(); err != nil {
-		return report, fmt.Errorf("migrated but export failed: %w", err)
-	}
-	return report, nil
-}
-
-// RetireLegacySlotPackages removes the pre-registered ContextX.Menu1..8
-// packages after migration. Per-user; no elevation.
-func (a *App) RetireLegacySlotPackages() ([]string, error) {
-	a.menuMu.Lock()
-	defer a.menuMu.Unlock()
-	removed, err := services.RetireLegacySlotPackages(a.programs)
-	if err != nil {
-		return removed, err
-	}
-	if _, err := a.config.Export(); err != nil {
-		return removed, fmt.Errorf("retired but export failed: %w", err)
-	}
-	return removed, nil
 }
 
 // RefreshExtensionDLL pushes the current ContextMenu.dll layout into every
