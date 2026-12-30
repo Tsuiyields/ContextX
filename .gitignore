@@ -1,20 +1,35 @@
 # Build outputs and task caches
 /.task/
+/.wails/
 /bin/
 /backend/bin/
 /build/bin/
 /dist/
 /release/
+/ContextX-*-windows-x64*.zip
+/ContextX-*-windows-x64*.zip.sha256
+/windows-release.zip
 /shell-extension/build/
 /shell-extension/out/
 /package/gen/
+# In-source CMake builds and machine-local presets
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+
 *.exe
 *.dll
 *.pdb
 *.obj
 *.syso
+*.res
+*.exp
+*.ilk
+*.appx
+*.appxbundle
 *.msix
 *.msixbundle
+*.msixupload
 *.test
 *.out
 
@@ -22,7 +37,17 @@
 node_modules/
 /frontend/dist/
 /frontend/.vite/
+/frontend/coverage/
 *.tsbuildinfo
+
+# Local outputs from the Wails platform templates
+/build/android/.gradle/
+/build/android/.kotlin/
+/build/android/build/
+/build/android/app/build/
+/build/android/local.properties
+/build/ios/DerivedData/
+xcuserdata/
 
 # Local data and temporary files
 /data/
@@ -30,6 +55,7 @@ node_modules/
 /cache/
 /logs/
 /temp/
+/RELEASING.local.md
 *.db
 *.db-*
 *.sqlite
@@ -44,9 +70,13 @@ node_modules/
 .env
 .env.*
 !.env.example
+!.env.*.example
 *.pfx
 *.p12
 *.key
+*.pvk
+*.jks
+*.keystore
 
 # Editor and OS files
 .idea/
